@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- JavaScript が動かない場合の表示用。JS 実行後は content.js の値で上書きする -->
+  <title>guest@portfolio: ~</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <noscript>
+    <p class="noscript">このサイトは JavaScript を使っています。/ This site uses JavaScript.</p>
+  </noscript>
+
+  <main class="page">
+    <section class="window" data-window>
+      <div class="titlebar">
+        <span class="dots" aria-hidden="true">
+          <span class="dot dot-close"></span>
+          <span class="dot dot-min"></span>
+          <span class="dot dot-max"></span>
+        </span>
+        <h1 class="title" data-title></h1>
+        <div class="lang" role="group" data-lang-group></div>
+      </div>
+
+      <div class="screen-wrap">
+        <button type="button" class="skip" data-skip hidden></button>
+        <div class="screen" data-screen>
+          <div class="log" role="log" data-log></div>
+          <div class="line live" data-live aria-hidden="true" hidden></div>
+          <div class="line input-line" data-input-line data-empty hidden>
+            <span data-input-prompt></span>
+            <span class="cursor" aria-hidden="true"></span>
+            <input type="text" class="input" data-input disabled
+              autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+          </div>
+        </div>
+      </div>
+    </section>
+    <p class="skip-hint" data-skip-hint hidden></p>
+  </main>
+</body>
+</html>

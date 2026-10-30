@@ -1,0 +1,284 @@
+:root {
+  --color-page: #010409;
+  --color-bg: #0d1117;
+  --color-titlebar: #161b22;
+  --color-border: #30363d;
+  --color-text: #c9d1d9;
+  --color-muted: #8b949e;
+  --color-user: #3fb950;
+  --color-path: #58a6ff;
+  --color-link: #79c0ff;
+  --color-error: #ff7b72;
+  --color-cursor: #c9d1d9;
+  --color-focus: #58a6ff;
+  --dot-close: #ff5f56;
+  --dot-min: #ffbd2e;
+  --dot-max: #27c93f;
+
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-size: clamp(0.8125rem, 0.75rem + 0.4vw, 1rem);
+  --radius: 10px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size);
+  line-height: 1.6;
+}
+
+/* hidden 属性を display 指定より優先させる */
+[hidden] {
+  display: none !important;
+}
+
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  grid-template-columns: min(100%, 880px);
+  gap: 0.75rem;
+  padding: 16px;
+}
+
+.noscript {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+}
+
+/* ---- ウィンドウ枠 ---- */
+
+.window {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  overflow: hidden;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
+}
+
+.titlebar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-titlebar);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.dots {
+  display: flex;
+  gap: 6px;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.dot-close { background: var(--dot-close); }
+.dot-min { background: var(--dot-min); }
+.dot-max { background: var(--dot-max); }
+
+.title {
+  margin: 0;
+  font-size: 0.85em;
+  font-weight: normal;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.lang {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85em;
+}
+
+.lang-separator {
+  color: var(--color-border);
+}
+
+.lang-button {
+  padding: 0.125rem 0.375rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lang-button[aria-pressed="true"] {
+  color: var(--color-text);
+  background: var(--color-border);
+}
+
+.lang-button:focus-visible,
+.skip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---- 画面 ---- */
+
+.screen-wrap {
+  position: relative;
+}
+
+.skip {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  z-index: 1;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-titlebar);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.screen {
+  height: min(70vh, 40rem);
+  height: min(70dvh, 40rem);
+  overflow-y: auto;
+  padding: 1rem;
+  cursor: text;
+}
+
+/* 長い行は折り返し、画面幅を超えさせない。
+   HTML の改行・インデントまで表示されないよう、.screen 全体ではなく行にだけ指定する */
+.line {
+  min-height: 1.6em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.output.columns > .line > * {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prompt-user { color: var(--color-user); }
+.prompt-path { color: var(--color-path); }
+
+.note {
+  color: var(--color-muted);
+}
+
+.error {
+  color: var(--color-error);
+}
+
+/* ls の名前と説明を揃える。日本語は全角幅になるため、スペースではなく Grid で揃える */
+.output.columns {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 3ch;
+}
+
+.output.columns > .line {
+  display: contents;
+}
+
+.output a {
+  color: var(--color-link);
+}
+
+.output a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* ---- カーソルと入力欄 ---- */
+
+.cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.2em;
+  vertical-align: text-bottom;
+  background: var(--color-cursor);
+  animation: blink 1s steps(1, end) infinite;
+}
+
+/* 入力中は点滅させない（本物のターミナルと同じ挙動） */
+.is-typing .cursor {
+  animation: none;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+.input-line {
+  display: flex;
+  align-items: baseline;
+}
+
+.input-line > [data-input-prompt] {
+  flex: none;
+}
+
+/* フォーカスがないときだけ、入力位置の目印としてカーソルを出す */
+.input-line .cursor {
+  display: none;
+  flex: none;
+}
+
+.input-line[data-empty]:not(:focus-within) .cursor {
+  display: inline-block;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  caret-color: var(--color-cursor);
+}
+
+/* iOS Safari は 16px 未満の入力欄にフォーカスすると画面を拡大するため */
+@media (pointer: coarse) {
+  .input {
+    font-size: max(16px, 1em);
+  }
+}
+
+.skip-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    animation: none;
+  }
+}

@@ -48,8 +48,75 @@ export function createTerminal(root = document) {
   document.title = title;
   elements.inputPrompt.replaceChildren(createPrompt());
 
+  // 確定したコマンド行。読み上げ用に、プロンプトとコマンドを1行のまとまりとして履歴に足す
+  function createCommandLine(input) {
+    const line = createElement("div", { className: "line" });
+    line.append(createPrompt(), input);
+    return line;
+  }
+
   return {
     elements,
+
+    scrollToBottom() {
+      elements.screen.scrollTop = elements.screen.scrollHeight;
+    },
+
+    // 入力中の行を出す。1文字ずつ変わる部分なので aria-hidden（HTML 側で指定）
+    startLive() {
+      const typed = createElement("span", { className: "typed" });
+      const cursor = createElement("span", { className: "cursor" });
+      cursor.setAttribute("aria-hidden", "true");
+      elements.live.replaceChildren(createPrompt(), typed, cursor);
+      elements.live.classList.remove("is-typing");
+      elements.live.hidden = false;
+      this.scrollToBottom();
+    },
+
+    appendLiveChar(char) {
+      elements.live.querySelector(".typed").append(char);
+    },
+
+    setTyping(isTyping) {
+      elements.live.classList.toggle("is-typing", isTyping);
+    },
+
+    // Enter で確定：入力中の行を消し、確定済みの行として履歴に足す
+    commitLive(input) {
+      elements.live.hidden = true;
+      elements.live.replaceChildren();
+      elements.log.append(createCommandLine(input));
+      this.scrollToBottom();
+    },
+
+    hideLive() {
+      elements.live.hidden = true;
+      elements.live.replaceChildren();
+    },
+
+    // 出力の入れ物を履歴に足して返す。行は呼び出し側が入れる
+    beginOutput(output) {
+      const container = createElement("div", { className: "output" });
+      if (output.className) container.classList.add(output.className);
+      elements.log.append(container);
+      return container;
+    },
+
+    // コマンド行と出力をまとめて足す（アニメーションなし）
+    appendEntry(input, output) {
+      elements.log.append(createCommandLine(input));
+      if (output.lines.length > 0) this.beginOutput(output).append(...output.lines);
+      this.scrollToBottom();
+    },
+
+    appendNote(text) {
+      elements.log.append(createElement("div", { className: "line note", text }));
+      this.scrollToBottom();
+    },
+
+    clearLog() {
+      elements.log.replaceChildren();
+    },
 
     renderLangButtons(languages, onSelect) {
       const buttons = languages.map((lang) => {

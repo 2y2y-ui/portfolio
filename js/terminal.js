@@ -89,6 +89,12 @@ export function createTerminal(root = document) {
       this.scrollToBottom();
     },
 
+    // スキップボタンと案内は演出中だけ出す
+    setSkipVisible(isVisible) {
+      elements.skip.hidden = !isVisible;
+      elements.skipHint.hidden = !isVisible;
+    },
+
     hideLive() {
       elements.live.hidden = true;
       elements.live.replaceChildren();

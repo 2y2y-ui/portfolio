@@ -5,7 +5,7 @@
 // 演出では lines を1行ずつ、入力時はまとめて表示する。
 
 import { content } from "./content.js";
-import { pick } from "./i18n.js";
+import { format, pick, t } from "./i18n.js";
 import { createElement } from "./terminal.js";
 
 function line(...children) {
@@ -47,6 +47,10 @@ export const commands = {
   }),
 };
 
+// command は前後の空白を除いた文字列。大文字・小文字は区別する（本物のシェルと同じ）
 export function runCommand(command) {
-  return commands[command]();
+  if (command === "") return { lines: [] };
+  // "constructor" など Object.prototype の名前を拾わないよう、自前のキーだけを見る
+  if (Object.hasOwn(commands, command)) return commands[command]();
+  return { lines: [line(format(t("notFound"), { cmd: command }))] };
 }

@@ -124,6 +124,28 @@ export function createTerminal(root = document) {
       elements.log.replaceChildren();
     },
 
+    // 最後のプロンプトの後ろの入力欄を使えるようにする
+    enableInput() {
+      elements.input.disabled = false;
+      elements.inputLine.hidden = false;
+      this.scrollToBottom();
+    },
+
+    focusInput() {
+      elements.input.focus({ preventScroll: true });
+      this.scrollToBottom();
+    },
+
+    // 入力欄を空にする。空のときだけ、フォーカスがなければ入力位置にカーソルを出す（CSS）
+    clearInput() {
+      elements.input.value = "";
+      this.updateInputState();
+    },
+
+    updateInputState() {
+      elements.inputLine.toggleAttribute("data-empty", elements.input.value === "");
+    },
+
     renderLangButtons(languages, onSelect) {
       const buttons = languages.map((lang) => {
         const button = createElement("button", {

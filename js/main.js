@@ -13,6 +13,9 @@ const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
 const terminal = createTerminal();
 const { elements } = terminal;
 
+// スマホ・タブレットでは自動でフォーカスしない（キーボードが勝手に開いて画面が崩れるため）
+const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+
 // "ready"（開始待ち）→ "playing"（演出中）→ "done"（最終状態）
 let state = "ready";
 let controller = null;
@@ -49,7 +52,33 @@ function enterDone() {
   terminal.hideLive();
   terminal.setSkipVisible(false);
   elements.window.dataset.state = "done";
+  terminal.enableInput();
   writeStorage(SEEN_KEY, "1");
+}
+
+function autoFocus() {
+  if (!coarsePointer) terminal.focusInput();
+}
+
+// スキップに使ったキーの文字が入力欄に入らないよう、キーを離してからフォーカスする。
+// その間に Tab などで別の要素へ移っていたら、フォーカスを奪わない
+function autoFocusAfterKeyUp() {
+  document.addEventListener(
+    "keyup",
+    () => {
+      const active = document.activeElement;
+      if (!active || active === document.body || active === elements.skip) autoFocus();
+    },
+    { once: true },
+  );
+}
+
+function submitInput() {
+  const input = elements.input.value;
+  const entry = { input, command: input.trim() };
+  history.push(entry);
+  terminal.appendEntry(entry.input, runCommand(entry.command));
+  terminal.clearInput();
 }
 
 // スキップ・2回目以降・動きを減らす設定で使う。早送りではなく、データから描き直す
@@ -80,7 +109,9 @@ function playIntro() {
     signal: controller.signal,
     onCommand: (command) => history.push({ input: command, command }),
   }).then((result) => {
-    if (result === "completed") completeOpening();
+    if (result !== "completed") return;
+    completeOpening();
+    autoFocus();
   });
 }
 
@@ -114,13 +145,37 @@ function changeLang(lang) {
 document.addEventListener("keydown", (event) => {
   if (state !== "playing" || MODIFIER_KEYS.has(event.key)) return;
   renderFinal();
+  const withModifier = event.ctrlKey || event.metaKey || event.altKey;
+  const onLangButton = event.target instanceof Element && event.target.closest("[data-lang-group]");
+  if (!withModifier && !onLangButton) autoFocusAfterKeyUp();
 });
 
-// 演出中のターミナル内クリック・タップ、スキップボタンでスキップ
 elements.window.addEventListener("click", (event) => {
+  // 言語ボタンは changeLang 側で扱う
   if (event.target.closest("[data-lang-group]")) return;
-  if (state === "playing") renderFinal();
+
+  // 演出中のターミナル内クリック・タップ、スキップボタンでスキップ。
+  // スマホでスキップのためにタップした場合はフォーカスしない（autoFocus が判定する）
+  if (state === "playing") {
+    renderFinal();
+    autoFocus();
+    return;
+  }
+
+  // 演出後はクリックで入力欄へ。リンクやボタンの操作、文字の選択中（コピー）は邪魔しない
+  if (state !== "done" || event.target.closest("a, button, input")) return;
+  if (!window.getSelection().isCollapsed) return;
+  terminal.focusInput();
 });
+
+elements.input.addEventListener("keydown", (event) => {
+  // IME の変換確定の Enter では送信しない
+  if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  submitInput();
+});
+
+elements.input.addEventListener("input", () => terminal.updateInputState());
 
 applyLang();
 terminal.renderLangButtons(languages, changeLang);
@@ -137,6 +192,7 @@ const seen = readStorage(SEEN_KEY) === "1";
 
 if (reducedMotion || (seen && !forceIntro)) {
   renderFinal();
+  autoFocus();
 } else {
   terminal.startLive();
   playIntroWhenVisible();

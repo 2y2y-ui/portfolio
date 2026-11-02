@@ -27,9 +27,16 @@ function createPrompt() {
   return prompt;
 }
 
-export function createTerminal(root = document) {
+// 確定したコマンド行。読み上げ用に、プロンプトとコマンドを1行のまとまりとして履歴に足す
+function createCommandLine(input) {
+  const line = createElement("div", { className: "line" });
+  line.append(createPrompt(), input);
+  return line;
+}
+
+function findElements(root) {
   const find = (name) => root.querySelector(`[data-${name}]`);
-  const elements = {
+  return {
     window: find("window"),
     title: find("title"),
     langGroup: find("lang-group"),
@@ -42,136 +49,171 @@ export function createTerminal(root = document) {
     inputPrompt: find("input-prompt"),
     input: find("input"),
   };
+}
+
+// 返す関数は this に依存しないので、単独でコールバックに渡してもよい
+export function createTerminal(root = document) {
+  const elements = findElements(root);
 
   const title = windowTitle();
   elements.title.textContent = title;
   document.title = title;
   elements.inputPrompt.replaceChildren(createPrompt());
 
-  // 確定したコマンド行。読み上げ用に、プロンプトとコマンドを1行のまとまりとして履歴に足す
-  function createCommandLine(input) {
-    const line = createElement("div", { className: "line" });
-    line.append(createPrompt(), input);
-    return line;
+  // ---- 全体 ----
+
+  function scrollToBottom() {
+    elements.screen.scrollTop = elements.screen.scrollHeight;
+  }
+
+  // CSS とテストから参照できるよう、進行状態を属性に出す
+  function setState(state) {
+    elements.window.dataset.state = state;
+  }
+
+  // スキップボタンと案内は演出中だけ出す
+  function setSkipVisible(isVisible) {
+    elements.skip.hidden = !isVisible;
+    elements.skipHint.hidden = !isVisible;
+  }
+
+  // ---- 入力中の行（演出用） ----
+
+  // 1文字ずつ変わる部分なので、読み上げ対象外（aria-hidden は HTML 側で指定）
+  function startLive() {
+    const typed = createElement("span", { className: "typed" });
+    const cursor = createElement("span", { className: "cursor" });
+    cursor.setAttribute("aria-hidden", "true");
+    elements.live.replaceChildren(createPrompt(), typed, cursor);
+    elements.live.classList.remove("is-typing");
+    elements.live.hidden = false;
+    scrollToBottom();
+  }
+
+  function appendLiveChar(char) {
+    elements.live.querySelector(".typed").append(char);
+  }
+
+  function setTyping(isTyping) {
+    elements.live.classList.toggle("is-typing", isTyping);
+  }
+
+  function hideLive() {
+    elements.live.hidden = true;
+    elements.live.replaceChildren();
+  }
+
+  // Enter で確定：入力中の行を消し、確定済みの行として履歴に足す
+  function commitLive(input) {
+    hideLive();
+    elements.log.append(createCommandLine(input));
+    scrollToBottom();
+  }
+
+  // ---- 履歴 ----
+
+  // 出力の入れ物を履歴に足して返す。行は呼び出し側が入れる
+  function beginOutput(output) {
+    const container = createElement("div", { className: "output" });
+    if (output.className) container.classList.add(output.className);
+    elements.log.append(container);
+    return container;
+  }
+
+  // コマンド行と出力をまとめて足す（アニメーションなし）
+  function appendEntry(input, output) {
+    elements.log.append(createCommandLine(input));
+    if (output.lines.length > 0) beginOutput(output).append(...output.lines);
+    scrollToBottom();
+  }
+
+  function appendNote(text) {
+    elements.log.append(createElement("div", { className: "line note", text }));
+    scrollToBottom();
+  }
+
+  function clearLog() {
+    elements.log.replaceChildren();
+  }
+
+  // ---- 入力欄 ----
+
+  // 最後のプロンプトの後ろの入力欄を使えるようにする
+  function enableInput() {
+    elements.input.disabled = false;
+    elements.inputLine.hidden = false;
+    scrollToBottom();
+  }
+
+  function focusInput() {
+    elements.input.focus({ preventScroll: true });
+    scrollToBottom();
+  }
+
+  function readInput() {
+    return elements.input.value;
+  }
+
+  // 空のときだけ、フォーカスがなければ入力位置にカーソルを出す（CSS の data-empty）
+  function updateInputState() {
+    elements.inputLine.toggleAttribute("data-empty", elements.input.value === "");
+  }
+
+  function clearInput() {
+    elements.input.value = "";
+    updateInputState();
+  }
+
+  // ---- 言語 ----
+
+  function renderLangButtons(languages, onSelect) {
+    const buttons = languages.map((lang) => {
+      const button = createElement("button", {
+        className: "lang-button",
+        text: content.languages[lang],
+      });
+      button.type = "button";
+      button.lang = lang;
+      button.dataset.lang = lang;
+      button.addEventListener("click", () => onSelect(lang));
+      return button;
+    });
+    const separator = createElement("span", { className: "lang-separator", text: "|" });
+    separator.setAttribute("aria-hidden", "true");
+    elements.langGroup.replaceChildren(buttons[0], separator, ...buttons.slice(1));
+  }
+
+  // 言語によって変わる文言とラベルを反映する
+  function setTexts({ lang, skip, skipHint, inputLabel, langToggle }) {
+    elements.skip.textContent = skip;
+    elements.skipHint.textContent = skipHint;
+    elements.input.setAttribute("aria-label", inputLabel);
+    elements.langGroup.setAttribute("aria-label", langToggle);
+    for (const button of elements.langGroup.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
+    }
   }
 
   return {
     elements,
-
-    scrollToBottom() {
-      elements.screen.scrollTop = elements.screen.scrollHeight;
-    },
-
-    // 入力中の行を出す。1文字ずつ変わる部分なので aria-hidden（HTML 側で指定）
-    startLive() {
-      const typed = createElement("span", { className: "typed" });
-      const cursor = createElement("span", { className: "cursor" });
-      cursor.setAttribute("aria-hidden", "true");
-      elements.live.replaceChildren(createPrompt(), typed, cursor);
-      elements.live.classList.remove("is-typing");
-      elements.live.hidden = false;
-      this.scrollToBottom();
-    },
-
-    appendLiveChar(char) {
-      elements.live.querySelector(".typed").append(char);
-    },
-
-    setTyping(isTyping) {
-      elements.live.classList.toggle("is-typing", isTyping);
-    },
-
-    // Enter で確定：入力中の行を消し、確定済みの行として履歴に足す
-    commitLive(input) {
-      elements.live.hidden = true;
-      elements.live.replaceChildren();
-      elements.log.append(createCommandLine(input));
-      this.scrollToBottom();
-    },
-
-    // スキップボタンと案内は演出中だけ出す
-    setSkipVisible(isVisible) {
-      elements.skip.hidden = !isVisible;
-      elements.skipHint.hidden = !isVisible;
-    },
-
-    hideLive() {
-      elements.live.hidden = true;
-      elements.live.replaceChildren();
-    },
-
-    // 出力の入れ物を履歴に足して返す。行は呼び出し側が入れる
-    beginOutput(output) {
-      const container = createElement("div", { className: "output" });
-      if (output.className) container.classList.add(output.className);
-      elements.log.append(container);
-      return container;
-    },
-
-    // コマンド行と出力をまとめて足す（アニメーションなし）
-    appendEntry(input, output) {
-      elements.log.append(createCommandLine(input));
-      if (output.lines.length > 0) this.beginOutput(output).append(...output.lines);
-      this.scrollToBottom();
-    },
-
-    appendNote(text) {
-      elements.log.append(createElement("div", { className: "line note", text }));
-      this.scrollToBottom();
-    },
-
-    clearLog() {
-      elements.log.replaceChildren();
-    },
-
-    // 最後のプロンプトの後ろの入力欄を使えるようにする
-    enableInput() {
-      elements.input.disabled = false;
-      elements.inputLine.hidden = false;
-      this.scrollToBottom();
-    },
-
-    focusInput() {
-      elements.input.focus({ preventScroll: true });
-      this.scrollToBottom();
-    },
-
-    // 入力欄を空にする。空のときだけ、フォーカスがなければ入力位置にカーソルを出す（CSS）
-    clearInput() {
-      elements.input.value = "";
-      this.updateInputState();
-    },
-
-    updateInputState() {
-      elements.inputLine.toggleAttribute("data-empty", elements.input.value === "");
-    },
-
-    renderLangButtons(languages, onSelect) {
-      const buttons = languages.map((lang) => {
-        const button = createElement("button", {
-          className: "lang-button",
-          text: content.languages[lang],
-        });
-        button.type = "button";
-        button.lang = lang;
-        button.dataset.lang = lang;
-        button.addEventListener("click", () => onSelect(lang));
-        return button;
-      });
-      const separator = createElement("span", { className: "lang-separator", text: "|" });
-      separator.setAttribute("aria-hidden", "true");
-      elements.langGroup.replaceChildren(buttons[0], separator, ...buttons.slice(1));
-    },
-
-    // 言語によって変わる文言とラベルを反映する
-    setTexts({ lang, skip, skipHint, inputLabel, langToggle }) {
-      elements.skip.textContent = skip;
-      elements.skipHint.textContent = skipHint;
-      elements.input.setAttribute("aria-label", inputLabel);
-      elements.langGroup.setAttribute("aria-label", langToggle);
-      for (const button of elements.langGroup.querySelectorAll("button")) {
-        button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
-      }
-    },
+    scrollToBottom,
+    setState,
+    setSkipVisible,
+    startLive,
+    appendLiveChar,
+    setTyping,
+    hideLive,
+    commitLive,
+    beginOutput,
+    appendEntry,
+    appendNote,
+    clearLog,
+    enableInput,
+    focusInput,
+    readInput,
+    updateInputState,
+    clearInput,
+    renderLangButtons,
+    setTexts,
   };
 }

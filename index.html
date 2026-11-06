@@ -8,6 +8,8 @@
   <!-- favicon の 404 をコンソールに出さないため、空のアイコンを指定する -->
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">
+  <!-- tojson は、文字列中の終了タグなども安全な JSON に変換する。 -->
+  <script type="application/json" data-site-content>{{ site_content | tojson }}</script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -36,8 +38,10 @@
             <span data-input-prompt></span>
             <span class="cursor" aria-hidden="true"></span>
             <input type="text" class="input" data-input disabled
-              autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+              autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+              maxlength="2000">
           </div>
+          <div class="line note" data-request-status role="status" hidden></div>
         </div>
       </div>
     </section>

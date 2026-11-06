@@ -9,7 +9,7 @@ export function createElement(tag, { className, text } = {}) {
   return element;
 }
 
-export function windowTitle() {
+export function formatWindowTitle() {
   const { user, host, path } = content.terminal;
   return `${user}@${host}: ${path}`;
 }
@@ -34,7 +34,7 @@ function createCommandLine(input) {
   return line;
 }
 
-function findElements(root) {
+function findTerminalElements(root) {
   const find = (name) => root.querySelector(`[data-${name}]`);
   return {
     window: find("window"),
@@ -48,14 +48,15 @@ function findElements(root) {
     inputLine: find("input-line"),
     inputPrompt: find("input-prompt"),
     input: find("input"),
+    requestStatus: find("request-status"),
   };
 }
 
 // 返す関数は this に依存しないので、単独でコールバックに渡してもよい
 export function createTerminal(root = document) {
-  const elements = findElements(root);
+  const elements = findTerminalElements(root);
 
-  const title = windowTitle();
+  const title = formatWindowTitle();
   elements.title.textContent = title;
   document.title = title;
   elements.inputPrompt.replaceChildren(createPrompt());
@@ -67,12 +68,12 @@ export function createTerminal(root = document) {
   }
 
   // CSS とテストから参照できるよう、進行状態を属性に出す
-  function setState(state) {
+  function setStateAttribute(state) {
     elements.window.dataset.state = state;
   }
 
   // スキップボタンと案内は演出中だけ出す
-  function setSkipVisible(isVisible) {
+  function setSkipControlsVisible(isVisible) {
     elements.skip.hidden = !isVisible;
     elements.skipHint.hidden = !isVisible;
   }
@@ -80,7 +81,7 @@ export function createTerminal(root = document) {
   // ---- 入力中の行（演出用） ----
 
   // 1文字ずつ変わる部分なので、読み上げ対象外（aria-hidden は HTML 側で指定）
-  function startLive() {
+  function showEmptyTypingLine() {
     const typed = createElement("span", { className: "typed" });
     const cursor = createElement("span", { className: "cursor" });
     cursor.setAttribute("aria-hidden", "true");
@@ -90,22 +91,22 @@ export function createTerminal(root = document) {
     scrollToBottom();
   }
 
-  function appendLiveChar(char) {
+  function appendTypedCharacter(char) {
     elements.live.querySelector(".typed").append(char);
   }
 
-  function setTyping(isTyping) {
+  function setTypingActive(isTyping) {
     elements.live.classList.toggle("is-typing", isTyping);
   }
 
-  function hideLive() {
+  function clearAndHideTypingLine() {
     elements.live.hidden = true;
     elements.live.replaceChildren();
   }
 
   // Enter で確定：入力中の行を消し、確定済みの行として履歴に足す
-  function commitLive(input) {
-    hideLive();
+  function commitTypedCommand(input) {
+    clearAndHideTypingLine();
     elements.log.append(createCommandLine(input));
     scrollToBottom();
   }
@@ -113,7 +114,7 @@ export function createTerminal(root = document) {
   // ---- 履歴 ----
 
   // 出力の入れ物を履歴に足して返す。行は呼び出し側が入れる
-  function beginOutput(output) {
+  function appendOutputContainer(output) {
     const container = createElement("div", { className: "output" });
     if (output.className) container.classList.add(output.className);
     elements.log.append(container);
@@ -121,9 +122,9 @@ export function createTerminal(root = document) {
   }
 
   // コマンド行と出力をまとめて足す（アニメーションなし）
-  function appendEntry(input, output) {
+  function appendCommandAndOutput(input, output) {
     elements.log.append(createCommandLine(input));
-    if (output.lines.length > 0) beginOutput(output).append(...output.lines);
+    if (output.lines.length > 0) appendOutputContainer(output).append(...output.lines);
     scrollToBottom();
   }
 
@@ -154,19 +155,28 @@ export function createTerminal(root = document) {
     return elements.input.value;
   }
 
+  // 通信中の連続送信を防ぎ、待っている理由を表示する。
+  function setInputBusy(isBusy, message = "") {
+    elements.input.disabled = isBusy;
+    elements.inputLine.setAttribute("aria-busy", String(isBusy));
+    elements.requestStatus.hidden = !isBusy;
+    elements.requestStatus.textContent = message;
+    scrollToBottom();
+  }
+
   // 空のときだけ、フォーカスがなければ入力位置にカーソルを出す（CSS の data-empty）
-  function updateInputState() {
+  function updateInputEmptyAttribute() {
     elements.inputLine.toggleAttribute("data-empty", elements.input.value === "");
   }
 
   function clearInput() {
     elements.input.value = "";
-    updateInputState();
+    updateInputEmptyAttribute();
   }
 
   // ---- 言語 ----
 
-  function renderLangButtons(languages, onSelect) {
+  function renderLanguageButtons(languages, onSelect) {
     const buttons = languages.map((lang) => {
       const button = createElement("button", {
         className: "lang-button",
@@ -184,7 +194,7 @@ export function createTerminal(root = document) {
   }
 
   // 言語によって変わる文言とラベルを反映する
-  function setTexts({ lang, skip, skipHint, inputLabel, langToggle }) {
+  function updateUiLabels({ lang, skip, skipHint, inputLabel, langToggle }) {
     elements.skip.textContent = skip;
     elements.skipHint.textContent = skipHint;
     elements.input.setAttribute("aria-label", inputLabel);
@@ -197,23 +207,24 @@ export function createTerminal(root = document) {
   return {
     elements,
     scrollToBottom,
-    setState,
-    setSkipVisible,
-    startLive,
-    appendLiveChar,
-    setTyping,
-    hideLive,
-    commitLive,
-    beginOutput,
-    appendEntry,
+    setStateAttribute,
+    setSkipControlsVisible,
+    showEmptyTypingLine,
+    appendTypedCharacter,
+    setTypingActive,
+    clearAndHideTypingLine,
+    commitTypedCommand,
+    appendOutputContainer,
+    appendCommandAndOutput,
     appendNote,
     clearLog,
     enableInput,
     focusInput,
     readInput,
-    updateInputState,
+    setInputBusy,
+    updateInputEmptyAttribute,
     clearInput,
-    renderLangButtons,
-    setTexts,
+    renderLanguageButtons,
+    updateUiLabels,
   };
 }

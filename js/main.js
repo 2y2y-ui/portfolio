@@ -2,15 +2,15 @@
 
 import { config } from "./config.js";
 import { createController } from "./controller.js";
-import { applyLang } from "./i18n.js";
-import { estimateMaxDurationMs } from "./opening.js";
+import { updateDocumentLanguage } from "./i18n.js";
+import { estimateMaxOpeningDurationMs } from "./opening.js";
 import { createTerminal } from "./terminal.js";
 
-const estimatedMs = estimateMaxDurationMs(config);
+const estimatedMs = estimateMaxOpeningDurationMs(config);
 if (estimatedMs > config.maxTotalMs) {
   console.warn(`Opening may take ${estimatedMs}ms (limit: ${config.maxTotalMs}ms)`);
 }
 
-applyLang();
+updateDocumentLanguage();
 const terminal = createTerminal();
-createController({ terminal, config }).start();
+createController({ terminal, config }).initialize();

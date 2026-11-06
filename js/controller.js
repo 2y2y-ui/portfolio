@@ -1,8 +1,9 @@
 // 演出の進行（開始待ち → 演出中 → 完了）と、訪問者の操作の受け付け。
 
-import { runCommand } from "./commands.js";
-import { getLang, languages, setLang, t } from "./i18n.js";
-import { openingCommands, playOpening } from "./opening.js";
+import { requestCommandOutputs } from "./api.js";
+import { createCommandOutput } from "./commands.js";
+import { getCurrentLanguage, languages, setCurrentLanguage, getUiText } from "./i18n.js";
+import { openingEntries, playOpening } from "./opening.js";
 import { readStorage, writeStorage } from "./storage.js";
 
 export const State = Object.freeze({
@@ -14,16 +15,18 @@ export const State = Object.freeze({
 const SEEN_KEY = "portfolio.openingSeen";
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-// 画面の履歴は HTML ではなく「何を打ったか」のデータとして持つ（言語切り替えで描き直すため）
-//   { kind: "command", input: 入力そのまま, command: 前後の空白を除いたもの }
+// 履歴は、入力と Python から受け取った両言語の出力として持つ。
+// 言語を切り替えても、過去のコマンドを再送信せずに描き直せる。
+//   { kind: "command", input: 入力そのまま, outputs: { ja: 出力, en: 出力 } }
 //   { kind: "hint" }  … 演出後の案内文
-function commandEntry(input) {
-  return { kind: "command", input, command: input.trim() };
+//   { kind: "error", input: 入力そのまま }  … 通信失敗
+function createCommandHistoryEntry(input, outputs) {
+  return { kind: "command", input, outputs };
 }
 const HINT_ENTRY = Object.freeze({ kind: "hint" });
 
 // 演出を省略して最終状態から始めるか
-function shouldSkipIntro() {
+function shouldSkipOpening() {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const forceIntro = new URLSearchParams(window.location.search).get("intro") === "1";
   const seen = readStorage(SEEN_KEY) === "1";
@@ -39,90 +42,107 @@ export function createController({ terminal, config }) {
   let state = State.Ready;
   let abortController = null;
   let history = [];
+  let isSubmitting = false;
 
-  function setState(next) {
+  function setOpeningState(next) {
     state = next;
-    terminal.setState(next);
+    terminal.setStateAttribute(next);
   }
 
   // ---- 描画 ----
 
-  function renderTexts() {
-    terminal.setTexts({
-      lang: getLang(),
-      skip: t("skip"),
-      skipHint: t("skipHint"),
-      inputLabel: t("inputLabel"),
-      langToggle: t("langToggle"),
+  function updateUiLanguage() {
+    terminal.updateUiLabels({
+      lang: getCurrentLanguage(),
+      skip: getUiText("skip"),
+      skipHint: getUiText("skipHint"),
+      inputLabel: getUiText("inputLabel"),
+      langToggle: getUiText("langToggle"),
     });
+    if (isSubmitting) terminal.setInputBusy(true, getUiText("loading"));
   }
 
-  function renderHistory() {
+  function appendHistoryEntry(entry) {
+    switch (entry.kind) {
+      case "command": {
+        const output = createCommandOutput(entry.outputs[getCurrentLanguage()]);
+        terminal.appendCommandAndOutput(entry.input, output);
+        break;
+      }
+      case "hint":
+        terminal.appendNote(getUiText("handoffHint"));
+        break;
+      case "error": {
+        const output = createCommandOutput({
+          lines: [[{ text: getUiText("requestFailed") }]],
+          className: "error",
+        });
+        terminal.appendCommandAndOutput(entry.input, output);
+        break;
+      }
+      default:
+        throw new Error(`Unknown history entry: ${entry.kind}`);
+    }
+  }
+
+  function redrawHistory() {
     terminal.clearLog();
     for (const entry of history) {
-      switch (entry.kind) {
-        case "command":
-          terminal.appendEntry(entry.input, runCommand(entry.command));
-          break;
-        case "hint":
-          terminal.appendNote(t("handoffHint"));
-          break;
-        default:
-          throw new Error(`Unknown history entry: ${entry.kind}`);
-      }
+      appendHistoryEntry(entry);
     }
   }
 
   // ---- 進行 ----
 
-  function playIntro() {
+  function startOpening() {
     if (state !== State.Ready) return;
-    setState(State.Playing);
+    setOpeningState(State.Playing);
     abortController = new AbortController();
-    terminal.setSkipVisible(true);
+    terminal.setSkipControlsVisible(true);
     playOpening({
       terminal,
       config,
       signal: abortController.signal,
-      onCommand: (command) => history.push(commandEntry(command)),
+      onCommand: (entry) => history.push(createCommandHistoryEntry(entry.input, entry.outputs)),
     }).then((result) => {
       if (result !== "completed") return;
-      finish({ redraw: false });
-      autoFocus();
+      finishOpeningAndEnableInput({ redraw: false });
+      autoFocusInput();
     });
   }
 
   // 背景タブで開かれた場合は、タブが表示されてから始める
-  function playIntroWhenVisible() {
+  function startOpeningWhenVisible() {
     if (document.visibilityState === "visible") {
-      playIntro();
+      startOpening();
       return;
     }
-    document.addEventListener("visibilitychange", function onVisible() {
+    document.addEventListener("visibilitychange", function startOpeningOnVisibilityChange() {
       if (document.visibilityState !== "visible") return;
-      document.removeEventListener("visibilitychange", onVisible);
-      playIntro();
+      document.removeEventListener("visibilitychange", startOpeningOnVisibilityChange);
+      startOpening();
     });
   }
 
   // 演出を終えて、入力を受け付ける状態にする。何度呼んでもよい。
   //   redraw: true  … スキップ・2回目以降・動きを減らす設定。早送りではなく履歴データから描き直す
   //   redraw: false … 最後まで再生した場合。表示済みの行はそのままにして、案内だけを足す
-  function finish({ redraw }) {
+  function finishOpeningAndEnableInput({ redraw }) {
     if (state === State.Done) return;
-    setState(State.Done);
+    setOpeningState(State.Done);
     abortController?.abort();
 
     if (redraw) {
-      history = [...openingCommands.map(commandEntry), HINT_ENTRY];
-      renderHistory();
+      history = openingEntries.map((entry) => createCommandHistoryEntry(entry.input, entry.outputs));
+      history.push(HINT_ENTRY);
+      redrawHistory();
     } else {
       history.push(HINT_ENTRY);
-      terminal.appendNote(t("handoffHint"));
+      terminal.appendNote(getUiText("handoffHint"));
     }
 
-    terminal.hideLive();
-    terminal.setSkipVisible(false);
+    terminal.clearAndHideTypingLine();
+    terminal.setSkipControlsVisible(false);
     terminal.enableInput();
     // 最後まで見た場合もスキップした場合も、見たことを記録する
     writeStorage(SEEN_KEY, "1");
@@ -130,18 +150,18 @@ export function createController({ terminal, config }) {
 
   // ---- フォーカス ----
 
-  function autoFocus() {
+  function autoFocusInput() {
     if (!coarsePointer) terminal.focusInput();
   }
 
   // スキップに使ったキーの文字が入力欄に入らないよう、キーを離してからフォーカスする。
   // その間に Tab などで別の要素へ移っていたら、フォーカスを奪わない
-  function autoFocusAfterKeyUp() {
+  function autoFocusInputAfterKeyUp() {
     document.addEventListener(
       "keyup",
       () => {
         const active = document.activeElement;
-        if (!active || active === document.body || active === elements.skip) autoFocus();
+        if (!active || active === document.body || active === elements.skip) autoFocusInput();
       },
       { once: true },
     );
@@ -149,37 +169,37 @@ export function createController({ terminal, config }) {
 
   // ---- 操作 ----
 
-  function changeLang(lang) {
-    if (lang === getLang()) return;
-    setLang(lang);
-    renderTexts();
+  function changeDisplayLanguage(lang) {
+    if (lang === getCurrentLanguage()) return;
+    setCurrentLanguage(lang);
+    updateUiLanguage();
     // 演出中ならスキップ扱いで最終状態にしてから、新しい言語で表示する
     if (state === State.Playing) {
-      finish({ redraw: true });
+      finishOpeningAndEnableInput({ redraw: true });
     } else if (state === State.Done) {
-      renderHistory();
+      redrawHistory();
     }
   }
 
   // 演出中のキー入力でスキップ。修飾キー単体は除く。
   // ブラウザ操作（Cmd+R など）を邪魔しないよう preventDefault はしない
-  function handleKeydown(event) {
+  function skipOpeningOnKeydown(event) {
     if (state !== State.Playing || MODIFIER_KEYS.has(event.key)) return;
-    finish({ redraw: true });
+    finishOpeningAndEnableInput({ redraw: true });
     const withModifier = event.ctrlKey || event.metaKey || event.altKey;
     const onLangButton = event.target instanceof Element && event.target.closest("[data-lang-group]");
-    if (!withModifier && !onLangButton) autoFocusAfterKeyUp();
+    if (!withModifier && !onLangButton) autoFocusInputAfterKeyUp();
   }
 
-  function handleWindowClick(event) {
-    // 言語ボタンは changeLang 側で扱う
+  function handleTerminalClick(event) {
+    // 言語ボタンは changeDisplayLanguage 側で扱う
     if (event.target.closest("[data-lang-group]")) return;
 
     // 演出中のターミナル内クリック・タップ、スキップボタンでスキップ。
-    // スマホでスキップのためにタップした場合はフォーカスしない（autoFocus が判定する）
+    // スマホでスキップのためにタップした場合はフォーカスしない（autoFocusInput が判定する）
     if (state === State.Playing) {
-      finish({ redraw: true });
-      autoFocus();
+      finishOpeningAndEnableInput({ redraw: true });
+      autoFocusInput();
       return;
     }
 
@@ -189,33 +209,53 @@ export function createController({ terminal, config }) {
     terminal.focusInput();
   }
 
-  function handleInputKeydown(event) {
+  async function submitCommandOnEnter(event) {
     // IME の変換確定の Enter では送信しない
     if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
-    const entry = commandEntry(terminal.readInput());
-    history.push(entry);
-    terminal.appendEntry(entry.input, runCommand(entry.command));
+    if (state !== State.Done || isSubmitting) return;
+
+    const input = terminal.readInput();
+    const hadInputFocus = document.activeElement === elements.input;
+    isSubmitting = true;
     terminal.clearInput();
+    terminal.setInputBusy(true, getUiText("loading"));
+
+    let entry;
+    try {
+      const outputs = await requestCommandOutputs(input);
+      entry = createCommandHistoryEntry(input, outputs);
+    } catch (error) {
+      console.error("Could not load command output", error);
+      entry = { kind: "error", input };
+    } finally {
+      isSubmitting = false;
+      terminal.setInputBusy(false);
+    }
+
+    history.push(entry);
+    appendHistoryEntry(entry);
+    // 待っている間に言語ボタンなどへ移った場合は、フォーカスを奪わない。
+    if (hadInputFocus && document.activeElement === document.body) terminal.focusInput();
   }
 
-  function start() {
-    terminal.renderLangButtons(languages, changeLang);
-    renderTexts();
+  function initialize() {
+    terminal.renderLanguageButtons(languages, changeDisplayLanguage);
+    updateUiLanguage();
 
-    document.addEventListener("keydown", handleKeydown);
-    elements.window.addEventListener("click", handleWindowClick);
-    elements.input.addEventListener("keydown", handleInputKeydown);
-    elements.input.addEventListener("input", terminal.updateInputState);
+    document.addEventListener("keydown", skipOpeningOnKeydown);
+    elements.window.addEventListener("click", handleTerminalClick);
+    elements.input.addEventListener("keydown", submitCommandOnEnter);
+    elements.input.addEventListener("input", terminal.updateInputEmptyAttribute);
 
-    if (shouldSkipIntro()) {
-      finish({ redraw: true });
-      autoFocus();
+    if (shouldSkipOpening()) {
+      finishOpeningAndEnableInput({ redraw: true });
+      autoFocusInput();
     } else {
-      terminal.startLive();
-      playIntroWhenVisible();
+      terminal.showEmptyTypingLine();
+      startOpeningWhenVisible();
     }
   }
 
-  return { start };
+  return { initialize };
 }

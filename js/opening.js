@@ -1,37 +1,41 @@
 // 演出の台本。どのコマンドを、どの順で、どれだけ待って打つかを決める。
 
-import { runCommand } from "./commands.js";
+import { createCommandOutput } from "./commands.js";
+import { content } from "./content.js";
+import { getCurrentLanguage } from "./i18n.js";
 import { sleep, typeText } from "./typing.js";
 
-export const openingCommands = ["whoami", "ls projects"];
+// 演出で使うコマンドとその出力は、Python がページ表示時に用意している。
+export const openingEntries = content.openingEntries;
 
 // 最後まで再生したら "completed"、中止されたら "aborted" を返す
 export async function playOpening({ terminal, config, signal, onCommand }) {
   try {
     await sleep(config.initialDelayMs, signal);
 
-    for (const [index, command] of openingCommands.entries()) {
+    for (const [index, entry] of openingEntries.entries()) {
+      const command = entry.input;
       if (index > 0) {
-        terminal.startLive();
+        terminal.showEmptyTypingLine();
         await sleep(config.betweenCommandsMs, signal);
       }
 
-      terminal.setTyping(true);
+      terminal.setTypingActive(true);
       await typeText(command, {
         charDelayMs: config.charDelayMs,
         jitterMs: config.charJitterMs,
         signal,
-        onChar: (char) => terminal.appendLiveChar(char),
+        onChar: (char) => terminal.appendTypedCharacter(char),
       });
       await sleep(config.preEnterDelayMs, signal);
-      terminal.setTyping(false);
+      terminal.setTypingActive(false);
 
-      terminal.commitLive(command);
-      onCommand(command);
+      terminal.commitTypedCommand(command);
+      onCommand(entry);
 
       // 出力は一瞬で出るものなので、1文字ずつではなく1行ずつ出す
-      const output = runCommand(command);
-      const container = terminal.beginOutput(output);
+      const output = createCommandOutput(entry.outputs[getCurrentLanguage()]);
+      const container = terminal.appendOutputContainer(output);
       for (const line of output.lines) {
         await sleep(config.lineDelayMs, signal);
         container.append(line);
@@ -48,13 +52,14 @@ export async function playOpening({ terminal, config, signal, onCommand }) {
 }
 
 // ゆらぎが最大のときの所要時間。config.maxTotalMs と比べて確認する
-export function estimateMaxDurationMs(config) {
+export function estimateMaxOpeningDurationMs(config) {
   let total = config.initialDelayMs + config.handoffDelayMs;
-  for (const [index, command] of openingCommands.entries()) {
+  for (const [index, entry] of openingEntries.entries()) {
     if (index > 0) total += config.betweenCommandsMs;
-    total += [...command].length * (config.charDelayMs + config.charJitterMs);
+    total += [...entry.input].length * (config.charDelayMs + config.charJitterMs);
     total += config.preEnterDelayMs;
-    total += runCommand(command).lines.length * config.lineDelayMs;
+    const lineCounts = Object.values(entry.outputs).map((output) => output.lines.length);
+    total += Math.max(...lineCounts) * config.lineDelayMs;
   }
   return total;
 }

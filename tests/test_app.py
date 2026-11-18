@@ -11,7 +11,7 @@ from unittest.mock import patch
 from app import PROJECT_DIRECTORY, app
 from build import build
 from commands import COMMAND_HANDLERS, create_command_table, create_outputs_for_all_languages, create_text_output
-from content import CONTACT, HACKATHONS, PROFILE, PROJECTS, SITE_TITLE, SITE_URL, UI_TEXT
+from content import CONTACT, EXPERIENCE, HACKATHONS, PROFILE, PROJECTS, SITE_TITLE, SITE_URL, UI_TEXT
 
 
 class PortfolioTests(unittest.TestCase):
@@ -121,6 +121,11 @@ class PortfolioTests(unittest.TestCase):
         texts = json.dumps(self.send_command("activities")["ja"], ensure_ascii=False)
         for label in ["backgroundLabel", "thinkingLabel", "learnedLabel"]:
             self.assertIn(UI_TEXT["ja"][label], texts)
+
+    def test_experience_shows_period_only_when_it_is_written(self):
+        lines = self.send_command("experience")["ja"]["lines"]
+        periods = [line[0]["text"] for line in lines if line[0].get("className") == "muted"]
+        self.assertEqual(periods, [item["period"]["ja"] for item in EXPERIENCE if "period" in item])
 
     def test_contact_lists_links_and_clear_returns_signal(self):
         output = self.send_command("contact")["ja"]

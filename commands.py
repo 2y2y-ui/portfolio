@@ -203,13 +203,14 @@ def create_hackathons_output(language: str) -> dict:
 
 
 def create_experience_output(language: str) -> dict:
-    """experience: 立場を見出し、期間を次の行にして、取り組みを箇条書きで返す。activities と同じ形。"""
+    """experience: 立場を見出し、期間を次の行にして、取り組みを箇条書きで返す。activities と同じ形。期間は省略できる。"""
     lines = []
     for index, experience in enumerate(EXPERIENCE):
         if index > 0:
             lines.append(create_blank_line())
         lines.append([{"text": f'# {experience["title"][language]}', "className": "heading"}])
-        lines.append([{"text": experience["period"][language], "className": "muted"}])
+        if "period" in experience:
+            lines.append([{"text": experience["period"][language], "className": "muted"}])
         for point in experience["points"][language]:
             lines.append([{"text": f"- {point}"}])
     return {"lines": lines}

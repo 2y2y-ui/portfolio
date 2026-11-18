@@ -182,8 +182,8 @@ PROJECTS = [
             "en": "A Qiita article on how to review diffs of AI-generated code",
         },
         "background": {
-            "ja": "AIが書いたコードを、自分の成果物として説明できるようにするには何を確認すべきかを考え、記事にまとめました（2026年7月投稿）。",
-            "en": "I wrote this article (July 2026, in Japanese) on what to check so that I can explain AI-written code as my own work.",
+            "ja": "AIが書いたコードを、自分の成果物として説明できるようにするには何を確認すべきか。自分が感じたことをメモとして残しておきたいと思い、記事にまとめました（2026年7月投稿）。",
+            "en": "What should I check so that I can explain AI-written code as my own work? I wanted to keep a note of what I had felt, so I wrote it up as an article (July 2026, in Japanese).",
         },
         "thinking": {
             "ja": [
@@ -407,8 +407,7 @@ EXPERIENCE = [
         },
     },
     {
-        "period": {"ja": "アルバイト", "en": "Part-time"},
-        "title": {"ja": "集団塾講師", "en": "Cram school teacher (group classes)"},
+        "title": {"ja": "集団塾講師（アルバイト）", "en": "Cram school teacher, group classes (part-time)"},
         "points": {
             "ja": [
                 "生徒の理解度を観察し、つまずきの原因を基礎理解・問題文読解・復習サイクルなどに分解",

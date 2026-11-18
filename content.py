@@ -24,8 +24,8 @@ PROFILE = {
         "en": "Second-year student, Faculty of Data Science, Musashino University / Aspiring engineer",
     },
     "tagline": {
-        "ja": "問いを定義し、検証できる実装へ落とし込む。",
-        "en": "I define the question, then turn it into an implementation that can be verified.",
+        "ja": "勉強会やLT会を自ら企画し、周りと学び合う場をつくりながら学習を続けています。",
+        "en": "I organize study sessions and lightning talk events, creating places to learn with others as I keep learning.",
     },
     # about で表示する段落。1要素が1段落。
     "about": {

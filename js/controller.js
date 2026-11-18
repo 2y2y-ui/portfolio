@@ -1,6 +1,6 @@
 // 演出の進行（開始待ち → 演出中 → 完了）と、訪問者の操作の受け付け。
 
-import { requestCommandOutputs } from "./api.js";
+import { findCommandOutputs } from "./command-lookup.js";
 import { renderOutput } from "./output.js";
 import { siteData } from "./site-data.js";
 import { getCurrentLanguage, languages, setCurrentLanguage, getUiText } from "./i18n.js";
@@ -16,11 +16,10 @@ export const State = Object.freeze({
 const SEEN_KEY = "portfolio.openingSeen";
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-// 表示履歴（displayHistory）は、入力と Python から受け取った両言語の出力として持つ。
-// 言語を切り替えても、過去のコマンドを再送信せずに描き直せる。
+// 表示履歴（displayHistory）は、入力と両言語の出力として持つ。
+// 言語を切り替えても、過去のコマンドを探し直さずに描き直せる。
 //   { kind: "command", input: 入力そのまま, outputs: { ja: 出力, en: 出力 } }
 //   { kind: "hint" }  … 演出後の案内文
-//   { kind: "error", input: 入力そのまま }  … 通信失敗
 function createCommandHistoryEntry(input, outputs) {
   return { kind: "command", input, outputs };
 }
@@ -43,7 +42,6 @@ export function createController({ terminal, config }) {
   let state = State.Ready;
   let abortController = null;
   let displayHistory = []; // 画面に表示している内容。言語を切り替えたらここから描き直す
-  let isSubmitting = false;
   // ↑↓ で呼び出す、訪問者が入力したコマンドの履歴（displayHistory とは別）
   const inputHistory = [];
   let inputHistoryIndex = 0;
@@ -63,7 +61,6 @@ export function createController({ terminal, config }) {
       inputLabel: getUiText("inputLabel"),
       langToggle: getUiText("langToggle"),
     });
-    if (isSubmitting) terminal.setInputBusy(true, getUiText("loading"));
   }
 
   function appendHistoryEntry(entry) {
@@ -76,14 +73,6 @@ export function createController({ terminal, config }) {
       case "hint":
         terminal.appendHintLine(getUiText("handoffHint"));
         break;
-      case "error": {
-        const rendered = renderOutput({
-          lines: [[{ text: getUiText("requestFailed") }]],
-          className: "error",
-        });
-        terminal.appendCommandAndOutput(entry.input, rendered);
-        break;
-      }
       default:
         throw new Error(`Unknown history entry: ${entry.kind}`);
     }
@@ -211,7 +200,8 @@ export function createController({ terminal, config }) {
     const commandButton = event.target.closest("[data-command]");
     if (state === State.Done && commandButton) {
       // 実行後は入力欄へ戻す（スマホではキーボードが開かないよう autoFocusInput が判定する）
-      runCommand(commandButton.dataset.command).then(autoFocusInput);
+      runCommand(commandButton.dataset.command);
+      autoFocusInput();
       return;
     }
 
@@ -227,35 +217,18 @@ export function createController({ terminal, config }) {
     redrawHistory();
   }
 
-  async function runCommand(input) {
-    if (state !== State.Done || isSubmitting) return;
+  function runCommand(input) {
+    if (state !== State.Done) return;
 
-    const hadInputFocus = document.activeElement === elements.input;
     rememberInput(input);
-    isSubmitting = true;
     terminal.clearInput();
-    terminal.setInputBusy(true, getUiText("loading"));
-
-    let entry;
-    try {
-      const outputs = await requestCommandOutputs(input);
-      entry = createCommandHistoryEntry(input, outputs);
-    } catch (error) {
-      console.error("Could not load command output", error);
-      entry = { kind: "error", input };
-    } finally {
-      isSubmitting = false;
-      terminal.setInputBusy(false);
-    }
-
-    if (entry.kind === "command" && entry.outputs[getCurrentLanguage()].clear) {
+    const entry = createCommandHistoryEntry(input, findCommandOutputs(siteData.commandTable, input));
+    if (entry.outputs[getCurrentLanguage()].clear) {
       clearScreen();
     } else {
       displayHistory.push(entry);
       appendHistoryEntry(entry);
     }
-    // 待っている間に言語ボタンなどへ移った場合は、フォーカスを奪わない。
-    if (hadInputFocus && document.activeElement === document.body) terminal.focusInput();
   }
 
   function rememberInput(input) {

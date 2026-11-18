@@ -290,3 +290,34 @@ def list_completion_candidates() -> list:
     candidates = list(COMMAND_HANDLERS)
     candidates.extend(f'cat {project["id"]}' for project in PROJECTS)
     return candidates
+
+
+# 未登録の入力用のひな形で、入力が入る位置の印。ブラウザがここを実際の入力に置き換える。
+INPUT_PLACEHOLDER = "{input}"
+
+
+def create_command_table() -> dict:
+    """公開前に、全コマンドの出力を作っておく。ブラウザは通信せずに、ここから出力を探す。
+
+    outputs:          入力 → 両言語の出力。空の入力（""）も含む
+    notFound:         未登録の入力用のひな形
+    argumentNotFound: 引数付きコマンドで、引数が見つからないとき用のひな形（コマンド名ごと）
+    探し方は js/command-lookup.js に書き、create_command_output と同じ結果になるようにする。
+    """
+    outputs = {"": create_outputs_for_all_languages("")}
+    for command in list_completion_candidates():
+        outputs[command] = create_outputs_for_all_languages(command)
+
+    not_found = {}
+    argument_not_found = {name: {} for name in ARGUMENT_COMMAND_HANDLERS}
+    for language in LANGUAGES:
+        not_found[language] = create_not_found_output(language, INPUT_PLACEHOLDER)
+        for name, handler in ARGUMENT_COMMAND_HANDLERS.items():
+            argument_not_found[name][language] = handler(language, INPUT_PLACEHOLDER)
+
+    return {
+        "placeholder": INPUT_PLACEHOLDER,
+        "outputs": outputs,
+        "notFound": not_found,
+        "argumentNotFound": argument_not_found,
+    }

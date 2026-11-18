@@ -48,7 +48,6 @@ function findTerminalElements(root) {
     inputLine: find("input-line"),
     inputPrompt: find("input-prompt"),
     input: find("input"),
-    requestStatus: find("request-status"),
   };
 }
 
@@ -173,15 +172,6 @@ export function createTerminal(root = document) {
     updateInputEmptyAttribute();
   }
 
-  // 通信中の連続送信を防ぎ、待っている理由を表示する。
-  function setInputBusy(isBusy, message = "") {
-    elements.input.disabled = isBusy;
-    elements.inputLine.setAttribute("aria-busy", String(isBusy));
-    elements.requestStatus.hidden = !isBusy;
-    elements.requestStatus.textContent = message;
-    scrollToBottom();
-  }
-
   // 空のときだけ、フォーカスがなければ入力位置にカーソルを出す（CSS の data-empty）
   function updateInputEmptyAttribute() {
     elements.inputLine.toggleAttribute("data-empty", elements.input.value === "");
@@ -241,7 +231,6 @@ export function createTerminal(root = document) {
     focusInput,
     readInput,
     setInput,
-    setInputBusy,
     updateInputEmptyAttribute,
     clearInput,
     renderLanguageButtons,

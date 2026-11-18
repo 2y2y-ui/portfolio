@@ -9,7 +9,7 @@ from pathlib import Path
 from flask import Flask, render_template, send_from_directory
 
 from commands import OPENING_COMMANDS, create_command_table, create_outputs_for_all_languages, list_completion_candidates
-from content import LANGUAGES, SITE_DESCRIPTION, TERMINAL, UI_TEXT
+from content import CONTACT, LANGUAGES, SITE_DESCRIPTION, SITE_TITLE, SITE_URL, TERMINAL, UI_TEXT
 
 PROJECT_DIRECTORY = Path(__file__).resolve().parent
 
@@ -43,8 +43,10 @@ def show_portfolio():
     return render_template(
         "index.html",
         site_data=create_site_data(),
+        site_title=SITE_TITLE,
         site_description=SITE_DESCRIPTION,
-        site_title=f'{TERMINAL["user"]}@{TERMINAL["host"]}: {TERMINAL["path"]}',
+        site_url=SITE_URL,
+        contact_links=CONTACT["links"],
     )
 
 

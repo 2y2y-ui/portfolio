@@ -55,9 +55,8 @@ function findTerminalElements(root) {
 export function createTerminal(root = document) {
   const elements = findTerminalElements(root);
 
-  const title = formatWindowTitle();
-  elements.title.textContent = title;
-  document.title = title;
+  // ウィンドウ枠の題名はターミナル風に。ブラウザのタブの題名は HTML の <title>（名前入り）のまま
+  elements.title.textContent = formatWindowTitle();
   elements.inputPrompt.replaceChildren(createPrompt());
 
   // ---- 全体 ----

@@ -11,7 +11,7 @@ from unittest.mock import patch
 from app import PROJECT_DIRECTORY, app
 from build import build
 from commands import COMMAND_HANDLERS, create_command_table, create_outputs_for_all_languages, create_text_output
-from content import CONTACT, HACKATHONS, PROFILE, PROJECTS, UI_TEXT
+from content import CONTACT, HACKATHONS, PROFILE, PROJECTS, SITE_TITLE, SITE_URL, UI_TEXT
 
 
 class PortfolioTests(unittest.TestCase):
@@ -42,7 +42,8 @@ class PortfolioTests(unittest.TestCase):
 
     def test_page_has_title_and_description_for_search_and_sharing(self):
         html = self.client.get("/").text
-        self.assertIn("<title>yuki@portfolio: ~</title>", html)
+        self.assertIn(f"<title>{SITE_TITLE}</title>", html)
+        self.assertIn(f'<meta property="og:url" content="{SITE_URL}">', html)
         self.assertIn('<meta name="description"', html)
         self.assertIn('<meta property="og:description"', html)
 
@@ -177,6 +178,12 @@ class PortfolioTests(unittest.TestCase):
         for url in ["/app.py", "/content.py", "/.git", "/js/../app.py", "/css/../content.py"]:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_page_without_javascript_still_shows_contact_links(self):
+        html = self.client.get("/").text
+        noscript = re.search(r"<noscript>(.*?)</noscript>", html, re.S).group(1)
+        for link in CONTACT["links"]:
+            self.assertIn(f'href="{link["url"]}"', noscript)
 
     def test_browser_lookup_matches_python_for_every_kind_of_input(self):
         project_id = PROJECTS[0]["id"]

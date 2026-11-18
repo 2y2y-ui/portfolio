@@ -6,6 +6,11 @@
 TERMINAL = {"user": "yuki", "host": "portfolio", "path": "~"}
 LANGUAGES = {"ja": "JA", "en": "EN"}
 
+# ブラウザのタブ、検索結果、SNS で共有したときに表示される題名。
+SITE_TITLE = "吉田 有希 | Portfolio"
+# 公開先の URL。SNS で共有したときに、このページの正式な場所として使われる。
+SITE_URL = "https://2y2y-ui.github.io/portfolio/"
+
 # ページの説明文。検索結果や SNS で共有したときに表示される。
 SITE_DESCRIPTION = (
     "吉田有希のポートフォリオ。武蔵野大学データサイエンス学部2年。"

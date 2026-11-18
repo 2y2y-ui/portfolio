@@ -206,9 +206,54 @@ body {
   color: var(--color-link);
 }
 
-.output a:focus-visible {
+.output a:focus-visible,
+.command-link:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
+}
+
+/* クリックで実行できるコマンド名。見た目は文字のまま、下線で押せることを示す */
+.command-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.command-link:hover {
+  text-decoration-style: solid;
+}
+
+.heading {
+  color: var(--color-user);
+  font-weight: bold;
+}
+
+.label {
+  color: var(--color-path);
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+/* 狭い画面では2列をやめ、名前の下に説明を字下げして置く */
+@media (max-width: 560px) {
+  .output.columns {
+    grid-template-columns: 1fr;
+  }
+
+  .output.columns > .line > :nth-child(2) {
+    padding-left: 2ch;
+    margin-bottom: 0.25rem;
+  }
 }
 
 /* ---- カーソルと入力欄 ---- */

@@ -1,10 +1,10 @@
 // 表示言語の判定・保存・切り替え。
 
-import { content } from "./content.js";
+import { siteData } from "./site-data.js";
 import { readStorage, writeStorage } from "./storage.js";
 
 const STORAGE_KEY = "portfolio.lang";
-export const languages = Object.keys(content.languages);
+export const languages = Object.keys(siteData.languages);
 
 let current = resolveInitialLanguage();
 
@@ -30,7 +30,7 @@ export function updateDocumentLanguage() {
   document.documentElement.lang = current;
 }
 
-// content.ui の文言を引く
+// siteData.ui の文言を引く
 export function getUiText(key) {
-  return content.ui[current][key];
+  return siteData.ui[current][key];
 }

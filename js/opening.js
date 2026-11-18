@@ -1,12 +1,12 @@
 // 演出の台本。どのコマンドを、どの順で、どれだけ待って打つかを決める。
 
-import { createCommandOutput } from "./commands.js";
-import { content } from "./content.js";
+import { renderOutput } from "./output.js";
+import { siteData } from "./site-data.js";
 import { getCurrentLanguage } from "./i18n.js";
 import { sleep, typeText } from "./typing.js";
 
 // 演出で使うコマンドとその出力は、Python がページ表示時に用意している。
-export const openingEntries = content.openingEntries;
+export const openingEntries = siteData.openingEntries;
 
 // 最後まで再生したら "completed"、中止されたら "aborted" を返す
 export async function playOpening({ terminal, config, signal, onCommand }) {
@@ -34,12 +34,16 @@ export async function playOpening({ terminal, config, signal, onCommand }) {
       onCommand(entry);
 
       // 出力は一瞬で出るものなので、1文字ずつではなく1行ずつ出す
-      const output = createCommandOutput(entry.outputs[getCurrentLanguage()]);
-      const container = terminal.appendOutputContainer(output);
-      for (const line of output.lines) {
+      const rendered = renderOutput(entry.outputs[getCurrentLanguage()]);
+      const container = terminal.appendOutputContainer(rendered);
+      for (const lineElement of rendered.lineElements) {
         await sleep(config.lineDelayMs, signal);
-        container.append(line);
+        container.append(lineElement);
         terminal.scrollToBottom();
+      }
+      if (rendered.noteElement) {
+        await sleep(config.lineDelayMs, signal);
+        terminal.appendOutputNote(rendered);
       }
     }
 
@@ -58,7 +62,9 @@ export function estimateMaxOpeningDurationMs(config) {
     if (index > 0) total += config.betweenCommandsMs;
     total += [...entry.input].length * (config.charDelayMs + config.charJitterMs);
     total += config.preEnterDelayMs;
-    const lineCounts = Object.values(entry.outputs).map((output) => output.lines.length);
+    const lineCounts = Object.values(entry.outputs).map(
+      (outputData) => outputData.lines.length + (outputData.note ? 1 : 0),
+    );
     total += Math.max(...lineCounts) * config.lineDelayMs;
   }
   return total;

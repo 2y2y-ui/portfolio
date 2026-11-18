@@ -4,8 +4,8 @@ from pathlib import Path
 
 from flask import Flask, render_template, request, send_from_directory
 
-from commands import OPENING_COMMANDS, create_outputs_for_all_languages
-from content import LANGUAGES, TERMINAL, UI_TEXT
+from commands import OPENING_COMMANDS, create_outputs_for_all_languages, list_completion_candidates
+from content import LANGUAGES, SITE_DESCRIPTION, TERMINAL, UI_TEXT
 
 PROJECT_DIRECTORY = Path(__file__).resolve().parent
 
@@ -16,8 +16,8 @@ app.json.ensure_ascii = False
 app.json.sort_keys = False
 
 
-def create_initial_site_data() -> dict:
-    """初期画面と演出で必要なデータをまとめる。"""
+def create_site_data() -> dict:
+    """ページに埋め込む初期データ。初期画面と演出、補完で使う。"""
     opening_entries = []
     for command in OPENING_COMMANDS:
         opening_entries.append({
@@ -30,12 +30,18 @@ def create_initial_site_data() -> dict:
         "languages": LANGUAGES,
         "ui": UI_TEXT,
         "openingEntries": opening_entries,
+        "completions": list_completion_candidates(),
     }
 
 
 @app.get("/")
 def show_portfolio():
-    return render_template("index.html", site_content=create_initial_site_data())
+    return render_template(
+        "index.html",
+        site_data=create_site_data(),
+        site_description=SITE_DESCRIPTION,
+        site_title=f'{TERMINAL["user"]}@{TERMINAL["host"]}: {TERMINAL["path"]}',
+    )
 
 
 @app.get("/js/<path:filename>")

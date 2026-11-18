@@ -1,15 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- JavaScript が動かない場合の表示用。JS 実行後は content.js の値で上書きする -->
-  <title>guest@portfolio: ~</title>
-  <!-- favicon の 404 をコンソールに出さないため、空のアイコンを指定する -->
-  <link rel="icon" href="data:,">
+  <title>{{ site_title }}</title>
+  <meta name="description" content="{{ site_description }}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ site_title }}">
+  <meta property="og:description" content="{{ site_description }}">
+  <meta name="theme-color" content="#0d1117">
+  <!-- ターミナルのプロンプト記号のアイコン。外部ファイルを増やさないよう SVG を直接書く -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M8 10l6 6-6 6' fill='none' stroke='%233fb950' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 23h8' stroke='%23c9d1d9' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
   <!-- tojson は、文字列中の終了タグなども安全な JSON に変換する。 -->
-  <script type="application/json" data-site-content>{{ site_content | tojson }}</script>
+  <script type="application/json" data-site-data>{{ site_data | tojson }}</script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>

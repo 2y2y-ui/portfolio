@@ -27,10 +27,10 @@ Windows では `.venv/bin/python` を `.venv\Scripts\python.exe` に読み替え
 
 ## 最初に読む順番
 
-1. **`content.py`** — 名前・作品・日本語と英語の文言。まずは `TODO` を自分の内容に変えます。
+1. **`content.py`** — 名前・自己紹介・作品・経歴・スキル・連絡先と、日本語と英語の文言。内容の変更はまずここで行います。
 2. **`commands.py`** — 入力されたコマンドに応じて、表示するデータを作ります。関数・条件分岐・繰り返しの練習に使えます。
 3. **`app.py`** — URL と Python の関数を結び付け、HTML や JSON をブラウザへ返します。
-4. **`js/api.js` → `js/commands.js`** — Python に入力を送り、返ってきたデータを HTML 要素に変える流れです。
+4. **`js/api.js` → `js/output.js`** — Python に入力を送り、返ってきたデータを HTML 要素に変える流れです。
 5. **`js/controller.js`** — 演出・入力・言語切り替えをまとめます。イベントと非同期処理を使うので、最後に読むのがおすすめです。
 
 Python を編集したらサーバーを停止・再起動し、ブラウザを更新してください。
@@ -44,11 +44,11 @@ Python を編集したらサーバーを停止・再起動し、ブラウザを�
 
 例えば `whoami` を入力して Enter を押すと、次の順に処理されます。
 
-1. `submitCommandOnEnter()` が入力を読み取ります。
+1. `handleInputKeydown()` が Enter を受け取り、`runCommand()` が入力を読み取ります（コマンド名のクリックも `runCommand()` を呼びます）。
 2. `requestCommandOutputs()` が `/api/command` に `{"command": "whoami"}` を送ります。
 3. Python の `respond_to_command()` が入力を検査します。
 4. `create_command_output()` が登録された関数を選び、`create_profile_output()` が名前と紹介を返します。
-5. JavaScript の `createCommandOutput()` がデータを HTML 要素に変え、`appendCommandAndOutput()` が画面へ追加します。
+5. JavaScript の `renderOutput()` がデータを HTML 要素に変え、`appendCommandAndOutput()` が画面へ追加します。
 
 Python の出力は HTML ではなく、辞書とリストです。例えば1行の挨拶は次の形です。
 
@@ -61,7 +61,7 @@ Python の辞書は JSON という形式で送られ、JavaScript のオブジ�
 
 日英両方の出力を一度に返すので、言語切り替え時に過去のコマンドを再送信する必要がありません。
 最初の演出用データも Python が HTML に埋め込み、演出中の通信待ちを避けています。
-HTML 内の `{{ site_content | tojson }}` は、そのデータを安全に埋め込むための Jinja テンプレートです。
+HTML 内の `{{ site_data | tojson }}` は、そのデータを安全に埋め込むための Jinja テンプレートです。
 
 ## 練習：hello コマンドを追加する
 
@@ -90,11 +90,31 @@ COMMAND_HANDLERS = {
 演出にも含めたい場合は `OPENING_COMMANDS` に `"hello"` を加えます。
 演出が長くなるので、`js/config.js` の時間設定も確認してください。
 
+## 使えるコマンド
+
+| コマンド | 内容 |
+|---|---|
+| `help` | コマンドの一覧 |
+| `whoami` | 名前・所属・一言紹介 |
+| `about` | 自己紹介 |
+| `ls projects` | 作品の一覧 |
+| `cat <名前>` | 作品の詳細（例: `cat bio-strategy`） |
+| `activities` | 開発以外の活動・実績 |
+| `hackathons` | ハッカソンの参加歴 |
+| `experience` | 経歴 |
+| `skills` | スキル |
+| `contact` | 連絡先 |
+| `clear` | 画面を消去 |
+
+出力の部品に `"command"` を付けると、クリックでそのコマンドを実行するボタンになります（`help` や `ls projects` で使用）。
+`cat` のように引数を取るコマンドは `ARGUMENT_COMMAND_HANDLERS` に登録します。
+入力欄では Tab で補完、↑↓ で過去の入力を呼び出せます。
+
 ## 命名と役割分担
 
-- Python の関数は `create_profile_output` のように `snake_case`、JavaScript は `createCommandOutput` のように `camelCase` で書きます。
+- Python の関数は `create_profile_output` のように `snake_case`、JavaScript は `renderOutput` のように `camelCase` で書きます。
 - `create_...` はデータや要素を作る、`request...` は通信する、`append...` は画面に追加する、という動詞で処理を区別します。
-- 表示内容は `content.py`、コマンドの判定は `commands.py` に集めます。`js/content.js` は Python のデータを読む窓口です。
+- 表示内容は `content.py`、コマンドの判定は `commands.py` に集めます。`js/site-data.js` は Python が埋め込んだデータを読む窓口です。
 - 色や配置は `css/style.css`、演出の時間は `js/config.js` で変更します。
 - コマンド欄は登録した表示処理だけを呼びます。PC のシェルコマンドを実行する機能ではありません。
 

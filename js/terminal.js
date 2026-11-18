@@ -1,6 +1,6 @@
 // 画面への描画。文字列はすべて textContent で入れ、HTML として解釈させない。
 
-import { content } from "./content.js";
+import { siteData } from "./site-data.js";
 
 export function createElement(tag, { className, text } = {}) {
   const element = document.createElement(tag);
@@ -10,13 +10,13 @@ export function createElement(tag, { className, text } = {}) {
 }
 
 export function formatWindowTitle() {
-  const { user, host, path } = content.terminal;
+  const { user, host, path } = siteData.terminal;
   return `${user}@${host}: ${path}`;
 }
 
-// guest@portfolio:~$
+// 例: yuki@portfolio:~$（表示する値は content.py の TERMINAL）
 function createPrompt() {
-  const { user, host, path } = content.terminal;
+  const { user, host, path } = siteData.terminal;
   const prompt = createElement("span", { className: "prompt" });
   prompt.append(
     createElement("span", { className: "prompt-user", text: `${user}@${host}` }),
@@ -113,22 +113,33 @@ export function createTerminal(root = document) {
 
   // ---- 履歴 ----
 
-  // 出力の入れ物を履歴に足して返す。行は呼び出し側が入れる
-  function appendOutputContainer(output) {
+  // 出力の入れ物を履歴に足して返す。行は呼び出し側が入れる。rendered は renderOutput() の戻り値
+  function appendOutputContainer(rendered) {
     const container = createElement("div", { className: "output" });
-    if (output.className) container.classList.add(output.className);
+    if (rendered.className) container.classList.add(rendered.className);
     elements.log.append(container);
     return container;
   }
 
   // コマンド行と出力をまとめて足す（アニメーションなし）
-  function appendCommandAndOutput(input, output) {
+  function appendCommandAndOutput(input, rendered) {
     elements.log.append(createCommandLine(input));
-    if (output.lines.length > 0) appendOutputContainer(output).append(...output.lines);
+    if (rendered.lineElements.length > 0) {
+      appendOutputContainer(rendered).append(...rendered.lineElements);
+    }
+    if (rendered.noteElement) elements.log.append(rendered.noteElement);
     scrollToBottom();
   }
 
-  function appendNote(text) {
+  // 出力の後ろに付ける補足（演出で1行ずつ出す場合に使う）
+  function appendOutputNote(rendered) {
+    if (!rendered.noteElement) return;
+    elements.log.append(rendered.noteElement);
+    scrollToBottom();
+  }
+
+  // コマンドの出力ではない、案内の1行（演出後の案内文など）
+  function appendHintLine(text) {
     elements.log.append(createElement("div", { className: "line note", text }));
     scrollToBottom();
   }
@@ -153,6 +164,13 @@ export function createTerminal(root = document) {
 
   function readInput() {
     return elements.input.value;
+  }
+
+  // 補完や履歴の呼び出しで入力欄を書き換え、カーソルを末尾に置く
+  function setInput(value) {
+    elements.input.value = value;
+    elements.input.setSelectionRange(value.length, value.length);
+    updateInputEmptyAttribute();
   }
 
   // 通信中の連続送信を防ぎ、待っている理由を表示する。
@@ -180,7 +198,7 @@ export function createTerminal(root = document) {
     const buttons = languages.map((lang) => {
       const button = createElement("button", {
         className: "lang-button",
-        text: content.languages[lang],
+        text: siteData.languages[lang],
       });
       button.type = "button";
       button.lang = lang;
@@ -216,11 +234,13 @@ export function createTerminal(root = document) {
     commitTypedCommand,
     appendOutputContainer,
     appendCommandAndOutput,
-    appendNote,
+    appendOutputNote,
+    appendHintLine,
     clearLog,
     enableInput,
     focusInput,
     readInput,
+    setInput,
     setInputBusy,
     updateInputEmptyAttribute,
     clearInput,

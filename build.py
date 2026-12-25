@@ -11,7 +11,7 @@ from app import PROJECT_DIRECTORY, app
 
 OUTPUT_DIRECTORY = PROJECT_DIRECTORY / "dist"
 # ブラウザが読むファイルだけを置く。Python のファイルや .git は公開しない
-STATIC_DIRECTORIES = ["js", "css"]
+STATIC_DIRECTORIES = ["js", "css", "muscat-ai"]
 
 
 def build(output_directory: Path = OUTPUT_DIRECTORY) -> None:

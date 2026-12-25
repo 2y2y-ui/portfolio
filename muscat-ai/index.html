@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="学内掲示チャット MUSCAT AI の出典設計とブラウザテスト。吉田有希の開発事例。">
+  <title>MUSCAT AI 開発事例 | 吉田有希</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #211934;
+      --muted: #514961;
+      --accent: #5938a6;
+      --wash: #f2edfd;
+      --rule: #ded6eb;
+      --paper: #faf8fe;
+      font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-size: 1rem; line-height: 1.8; }
+    a { color: var(--accent); text-underline-offset: .22em; }
+    :focus-visible { outline: 3px solid #7651cc; outline-offset: 4px; }
+    .shell { width: min(100% - 2.5rem, 67rem); margin-inline: auto; }
+    header { border-bottom: 1px solid var(--rule); }
+    .nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 1rem; }
+    .nav > a { color: var(--ink); font-weight: 750; text-decoration: none; }
+    nav { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: .875rem; }
+    .hero { padding-block: clamp(2.6rem, 7vw, 5rem); background: linear-gradient(145deg, #faf8fe, #eee6fd); }
+    .hero-content { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 2rem; align-items: end; }
+    .project { color: var(--accent); font-weight: 800; letter-spacing: .08em; margin: 0 0 .6rem; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: clamp(1.9rem, 4.9vw, 3.55rem); line-height: 1.26; letter-spacing: -.055em; margin-bottom: 1rem; text-wrap: balance; }
+    h2 { font-size: clamp(1.45rem, 3vw, 2.1rem); line-height: 1.4; margin-bottom: .75rem; }
+    h3 { font-size: 1.06rem; margin-bottom: .25rem; }
+    .lead { max-width: 44rem; margin-bottom: 0; color: var(--muted); }
+    dl { margin: 0; }
+    .facts { background: #fff; border: 1px solid var(--rule); border-radius: 1rem; padding: .4rem 1.15rem; }
+    .facts div { padding-block: .7rem; }
+    .facts div + div { border-top: 1px solid var(--rule); }
+    dt { font-size: .875rem; color: var(--muted); }
+    dd { margin: 0; font-weight: 650; }
+    section { padding-block: clamp(1.85rem, 5vw, 3.4rem); scroll-margin-top: 1rem; }
+    main > section + section { border-top: 1px solid var(--rule); }
+    .decisions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.1rem; }
+    .decision { background: #fff; border: 1px solid var(--rule); border-radius: .8rem; padding: 1rem 1.2rem; }
+    .decision p, .demo-copy { color: var(--muted); margin-bottom: 0; }
+    .demo-buttons { display: flex; flex-wrap: wrap; gap: .55rem; margin-block: 1rem; }
+    button { font: inherit; font-weight: 650; padding: .45rem .85rem; min-height: 44px; color: var(--ink); background: #fff; border: 1px solid #b8aacc; border-radius: .55rem; cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .demo-result { min-height: 9rem; border: 1px solid var(--rule); background: var(--wash); padding: 1.05rem 1.2rem; border-radius: .8rem; }
+    .demo-result p { margin-bottom: .45rem; }
+    .demo-result details { margin-top: .5rem; }
+    summary { color: var(--accent); cursor: pointer; font-weight: 650; }
+    .body-text { margin: .55rem 0 0; color: var(--muted); }
+    .cases { padding-left: 1.25rem; margin-block: .8rem; }
+    .cases li + li { margin-top: .4rem; }
+    footer { background: var(--wash); color: var(--muted); padding-block: 1.4rem; }
+    footer p { margin-bottom: 0; }
+    footer a { margin-right: 1.1rem; }
+    @media (max-width: 42rem) {
+      .hero-content, .decisions { grid-template-columns: 1fr; }
+      .hero-content { gap: 1.3rem; }
+      .nav { align-items: start; flex-direction: column; gap: .25rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell nav">
+      <a href="../index.html">吉田 有希</a>
+      <nav aria-label="このページ">
+        <a href="#design">設計判断</a>
+        <a href="#demo">出典判定デモ</a>
+        <a href="#verification">検証と限界</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="shell hero-content">
+        <div>
+          <p class="project">MUSCAT AI</p>
+          <h1>学内掲示の回答を、原文までたどれるように。</h1>
+          <p class="lead">休講や提出期限の掲示を探すチャットの試作です。学生が次の行動を決める前に、回答の根拠を自分で確認できる導線をつくりました。</p>
+        </div>
+        <dl class="facts">
+          <div><dt>制作</dt><dd>2026年12月・学内ハッカソン・5人</dd></div>
+          <div><dt>吉田の担当</dt><dd>要件定義、回答と出典の表示改修、ブラウザテスト、CI</dd></div>
+          <div><dt>使用技術</dt><dd>JavaScript、Chrome拡張、Playwright、GitHub Actions</dd></div>
+        </dl>
+      </div>
+    </div>
+    <section class="shell" id="design" aria-labelledby="design-title">
+      <h2 id="design-title">掲示の特定と、回答の根拠確認を分けた</h2>
+      <p>初期版では配列の位置で掲示を参照していたため、並びが変わると別の掲示が出典になり得ました。さらに、同じ掲示でも本文が訂正されることがあります。休講や締切の誤案内は学生の行動に影響するため、要約を出す条件を二段階で判定するようにしました。</p>
+      <div class="decisions">
+        <article class="decision">
+          <h3>固定IDで同じ掲示を指す</h3>
+          <p>候補のIDを掲示データと照合します。一致が1件のときだけ、その掲示を出典として使います。</p>
+        </article>
+        <article class="decision">
+          <h3>引用を現時点の本文で確かめる</h3>
+          <p>引用が本文に含まれるときだけ用意済みの要約を表示します。確認できなければ、要約を伏せて確認できる出典へ案内します。</p>
+        </article>
+      </div>
+    </section>
+    <section class="shell" id="demo" aria-labelledby="demo-title">
+      <h2 id="demo-title">出典判定を試す</h2>
+      <p class="demo-copy">公開用に作り直した説明デモです。架空の掲示2件で、質問「データ分析演習は休講ですか？」への表示を確認できます。</p>
+      <div class="demo-buttons" role="group" aria-label="掲示の状態">
+        <button type="button" data-case="normal" aria-pressed="true">通常</button>
+        <button type="button" data-case="reordered" aria-pressed="false">並び順を反転</button>
+        <button type="button" data-case="corrected" aria-pressed="false">本文が訂正済み</button>
+        <button type="button" data-case="missing" aria-pressed="false">本文が未取得</button>
+        <button type="button" data-case="duplicate" aria-pressed="false">IDが重複</button>
+      </div>
+      <div class="demo-result" aria-live="polite">
+        <p><strong id="result">データ分析演習は休講です。</strong></p>
+        <p id="observed">掲示IDの並び順　A-13、B-21。A-13の本文で引用を確認しました。</p>
+        <details id="source">
+          <summary>出典の掲示を読む</summary>
+          <p class="body-text" id="body-text">A-13｜データ分析演習のお知らせ。次回の演習は休講とします。</p>
+        </details>
+      </div>
+      <noscript><p>ケースの切り替えにはJavaScriptが必要です。各ケースの期待結果は下の検証欄で確認できます。</p></noscript>
+    </section>
+    <section class="shell" id="verification" aria-labelledby="verification-title">
+      <h2 id="verification-title">画面操作で確認したこと</h2>
+      <ul class="cases">
+        <li><strong>順序変更</strong>　並びを逆にして質問し、回答の出典を開くと対象授業の原文が表示される。</li>
+        <li><strong>本文なし・引用なし</strong>　本文未取得、または引用と一致しない場合に、保存済みの休講要約が表示されない。</li>
+        <li><strong>ID重複</strong>　出典を一意に特定できないと案内する。</li>
+      </ul>
+      <p>チームの試作では、架空の掲示9件を使ってPlaywrightで確認しました。このブラウザテストをGitHub Actionsに組み込みました。また、リーダーとして作業を25件のIssueに分け、生成AIによる変更が依頼範囲を越えた際には、変更範囲と試験方法をIssueに明記して自動チェックを追加しました。</p>
+      <h3>試作で確かめた範囲</h3>
+      <p>回答はキーワードから選んだ事前作成の要約です。実際の学内掲示の取得と生成AIによる回答は今後の開発範囲です。部分的な引用の一致で確かめられるのは、その引用が本文に残っていることまでです。要約の鮮度を扱うなら、掲示の版の管理と、訂正時に要約を無効化する仕組みを検討します。</p>
+      <h3>生成AIを使った開発での工夫</h3>
+      <p>このページと説明デモの作成には生成AIを使っています。ハッカソンの担当と検証は上記に記載しています。生成AIで作られた変更を確認するときの観点はQiitaにまとめました。</p>
+      <p><a href="https://qiita.com/2-2/items/6339f85bb105c3a8d1e8">Qiitaで差分レビューの記事を読む</a></p>
+    </section>
+  </main>
+  <footer>
+    <div class="shell">
+      <p><a href="../index.html">ポートフォリオ</a><a href="https://github.com/2y2y-ui">GitHubプロフィール</a></p>
+    </div>
+  </footer>
+  <script>
+    const notice = { id: 'A-13', text: 'データ分析演習のお知らせ。次回の演習は休講とします。' };
+    const other = { id: 'B-21', text: 'レポート提出期限のお知らせ。' };
+    const cases = {
+      normal: [notice, other],
+      reordered: [other, notice],
+      corrected: [{ ...notice, text: 'データ分析演習のお知らせ。次回の演習は予定どおり実施します。' }, other],
+      missing: [{ ...notice, text: '' }, other],
+      duplicate: [notice, other, { ...notice, text: '別の掲示が同じIDで登録されています。' }],
+    };
+    const result = document.querySelector('#result');
+    const observed = document.querySelector('#observed');
+    const source = document.querySelector('#source');
+    const bodyText = document.querySelector('#body-text');
+    const buttons = document.querySelectorAll('[data-case]');
+
+    function showCase(notices) {
+      const matches = notices.filter((entry) => entry.id === notice.id);
+      const unique = matches.length === 1 ? matches[0] : null;
+      const order = `掲示IDの並び順　${notices.map((entry) => entry.id).join('、')}。`;
+
+      source.open = false;
+      source.hidden = !unique?.text;
+      bodyText.textContent = unique?.text ? `${unique.id}｜${unique.text}` : '';
+
+      if (!unique) {
+        result.textContent = '出典を一意に特定できません。';
+        observed.textContent = `${order}要約を表示しません。`;
+      } else if (!unique.text) {
+        result.textContent = '掲示の本文が未取得です。';
+        observed.textContent = `${order}要約を表示しません。`;
+      } else if (!unique.text.includes('休講とします')) {
+        result.textContent = '現在の本文で引用を確認できません。';
+        observed.textContent = `${order}要約を表示しません。出典の本文を確認できます。`;
+      } else {
+        result.textContent = 'データ分析演習は休講です。';
+        observed.textContent = `${order}${unique.id}の本文で引用を確認しました。`;
+      }
+    }
+
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        buttons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+        showCase(cases[button.dataset.case]);
+      });
+    }
+  </script>
+</body>
+</html>
